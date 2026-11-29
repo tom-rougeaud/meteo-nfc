@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Météo NFC : page de test ouverte par un tag NFC.
+     Créée par Tom Rougeaud, avec le modèle d’IA Claude Haiku 5.5.
+     Aucune donnée personnelle n’est collectée. Seules les coordonnées d’une ville sont envoyées au service météo. -->
+<title>Météo NFC</title>
+<style>
+  /* Palette sobre : fond ardoise, sans couleurs fluo */
+  body {
+    font-family: system-ui, sans-serif;
+    background: #1e293b;
+    color: #e2e8f0;
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .carte {
+    background: #334155;
+    border-radius: 20px;
+    padding: 24px;
+    text-align: center;
+    max-width: 320px;
+    width: 90%;
+  }
+  .temp {
+    font-size: 3.5rem;
+    font-weight: 700;
+    margin: 8px 0;
+  }
+  button {
+    background: #475569;
+    color: #e2e8f0;
+    border: none;
+    border-radius: 12px;
+    padding: 10px 18px;
+    font-size: 1rem;
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+<main class="carte">
+  <h1 id="ville">Météo</h1>
+  <p id="ciel">Chargement…</p>
+  <p class="temp" id="temp">--°C</p>
+  <p id="vent"></p>
+  <button id="actualiser" type="button">Actualiser</button>
+  <p id="erreur" role="alert"></p>
+</main>
+
+<script>
+  /* Villes proposées. La ville se choisit dans l’adresse :
+     ?ville=lyon ouvre la météo de Lyon. Sans paramètre, Nevers s’affiche. */
+  const VILLES = {
+    nevers: { nom: 'Nevers', lat: 46.99, lon: 3.16 },
+    dijon:  { nom: 'Dijon',  lat: 47.32, lon: 5.04 },
+    paris:  { nom: 'Paris',  lat: 48.85, lon: 2.35 },
+    lyon:   { nom: 'Lyon',   lat: 45.76, lon: 4.84 }
+  };
+
+  // Éléments de la page
+  const villeEl = document.getElementById('ville');
+  const cielEl = document.getElementById('ciel');
+  const tempEl = document.getElementById('temp');
+  const ventEl = document.getElementById('vent');
+  const erreurEl = document.getElementById('erreur');
+  const boutonEl = document.getElementById('actualiser');
+
+  /* Traduit le code météo en texte simple.
+     Ces codes suivent la norme utilisée par le service Open-Meteo. */
+  function decrireCiel(code) {
+    if (code === 0) return 'Ciel dégagé';
+    if (code <= 3) return 'Peu nuageux à couvert';
+    if (code <= 48) return 'Brouillard';
+    if (code <= 67) return 'Pluie';
+    if (code <= 77) return 'Neige';
+    if (code <= 82) return 'Averses';
+    return 'Orage';
+  }
+
+  // Charge la météo de la ville choisie
+  async function chargerMeteo() {
+    const cle = new URLSearchParams(location.search).get('ville') || 'nevers';
+    const ville = VILLES[cle] || VILLES.nevers;
+
+    erreurEl.textContent = '';
+    cielEl.textContent = 'Chargement…';
+
+    try {
+      // Seules les coordonnées de la ville sont envoyées, aucune donnée personnelle
+      const url = 'https://api.open-meteo.com/v1/forecast'
+        + '?latitude=' + ville.lat
+        + '&longitude=' + ville.lon
+        + '&current=temperature_2m,weather_code,wind_speed_10m'
+        + '&timezone=Europe%2FParis';
+
+      const reponse = await fetch(url);
+      if (!reponse.ok) {
+        throw new Error('Réponse du serveur : ' + reponse.status);
+      }
+
+      const donnees = await reponse.json();
+      const actuel = donnees.current;
+
+      villeEl.textContent = ville.nom;
+      cielEl.textContent = decrireCiel(actuel.weather_code);
+      tempEl.textContent = Math.round(actuel.temperature_2m) + '°C';
+      ventEl.textContent = 'Vent : ' + Math.round(actuel.wind_speed_10m) + ' km/h';
+    } catch (erreur) {
+      // En cas de panne, le message reste lisible et la page ne plante pas
+      cielEl.textContent = '';
+      erreurEl.textContent = 'Impossible de charger la météo. Vérifiez la connexion.';
+    }
+  }
+
+  boutonEl.addEventListener('click', chargerMeteo);
+  chargerMeteo();
+</script>
+</body>
+</html>
